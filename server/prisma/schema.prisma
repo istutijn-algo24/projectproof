@@ -1,0 +1,187 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum JobStatus {
+  QUEUED
+  FETCHING_REPO
+  ANALYZING_STRUCTURE
+  GENERATING_AI_INSIGHTS
+  GENERATING_DOCS
+  COMPLETED
+  FAILED
+}
+
+enum SuggestionCategory {
+  DOCUMENTATION
+  TESTING
+  ERROR_HANDLING
+  SECURITY
+  CODE_QUALITY
+  DEPENDENCIES
+  PERFORMANCE
+}
+
+enum SuggestionSeverity {
+  HIGH
+  MEDIUM
+  LOW
+}
+
+enum SuggestionStatus {
+  OPEN
+  ACKNOWLEDGED
+  RESOLVED
+  DISMISSED
+}
+
+model User {
+  id           String    @id @default(cuid())
+  name         String    @db.VarChar(120)
+  email        String    @unique @db.VarChar(191)
+  passwordHash String    @map("password_hash") @db.VarChar(255)
+  institution  String?   @db.VarChar(160)
+  role         String    @default("student") @db.VarChar(40)
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  projects     Project[]
+
+  @@map("users")
+}
+
+model Project {
+  id            String        @id @default(cuid())
+  userId        String        @map("user_id")
+  name          String        @db.VarChar(160)
+  repoUrl       String        @map("repo_url") @db.VarChar(500)
+  repoOwner     String        @map("repo_owner") @db.VarChar(120)
+  repoName      String        @map("repo_name") @db.VarChar(160)
+  defaultBranch String?       @map("default_branch") @db.VarChar(100)
+  description   String?       @db.Text
+  primaryLang   String?       @map("primary_lang") @db.VarChar(80)
+  stars         Int           @default(0)
+  forks         Int           @default(0)
+  openIssues    Int           @default(0) @map("open_issues")
+  isPrivate     Boolean       @default(false) @map("is_private")
+  lastStatus    JobStatus     @default(QUEUED) @map("last_status")
+  lastAnalyzedAt DateTime?    @map("last_analyzed_at")
+  screenshotUrl String?       @map("screenshot_url") @db.VarChar(500)
+  createdAt     DateTime      @default(now()) @map("created_at")
+  updatedAt     DateTime      @updatedAt @map("updated_at")
+
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  analyses      Analysis[]
+  documents     Document[]
+  jobs          AnalysisJob[]
+
+  @@index([userId])
+  @@index([repoOwner, repoName])
+  @@map("projects")
+}
+
+model Analysis {
+  id                 String       @id @default(cuid())
+  projectId          String       @map("project_id")
+  version            Int          @default(1)
+  summary            String?      @db.Text
+  aiProvider         String       @default("deterministic-fallback") @map("ai_provider") @db.VarChar(60)
+  aiModel            String?      @map("ai_model") @db.VarChar(80)
+  // Static GitHub repo analysis (Phase 2)
+  metadata           Json?
+  languages          Json?
+  frameworks         Json?
+  dependencies       Json?
+  architectureLayers Json?        @map("architecture_layers")
+  fileTree           Json?        @map("file_tree")
+  importantFiles     Json?        @map("important_files")
+  configFiles        Json?        @map("config_files")
+  testFiles          Json?        @map("test_files")
+  docGaps            Json?        @map("doc_gaps")
+  readmeContent      String?      @map("readme_content") @db.LongText
+  // AI-generated structured intelligence (Phase 3)
+  aiReport           Json?        @map("ai_report")
+  architectureMermaid String?     @map("architecture_mermaid") @db.LongText
+  scoreBreakdown     Json?        @map("score_breakdown")
+  createdAt          DateTime     @default(now()) @map("created_at")
+
+  project            Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  documents          Document[]
+  suggestions        Suggestion[]
+  jobs               AnalysisJob[]
+
+  @@unique([projectId, version])
+  @@index([projectId])
+  @@map("analyses")
+}
+
+model Document {
+  id             String    @id @default(cuid())
+  projectId      String    @map("project_id")
+  analysisId     String?   @map("analysis_id")
+  title          String    @db.VarChar(200)
+  version        Int       @default(1)
+  format         String    @default("markdown") @db.VarChar(30)
+  content        String    @db.LongText
+  mermaidDiagram String?   @map("mermaid_diagram") @db.LongText
+  linkedFiles    Json?     @map("linked_files")
+  isEdited       Boolean   @default(false) @map("is_edited")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  project        Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  analysis       Analysis? @relation(fields: [analysisId], references: [id], onDelete: SetNull)
+
+  @@index([projectId])
+  @@index([analysisId])
+  @@map("documents")
+}
+
+model Suggestion {
+  id             String             @id @default(cuid())
+  analysisId     String             @map("analysis_id")
+  category       SuggestionCategory
+  severity       SuggestionSeverity @default(MEDIUM)
+  status         SuggestionStatus   @default(OPEN)
+  title          String             @db.VarChar(200)
+  explanation    String             @db.Text
+  recommendation String             @db.Text
+  filePath       String?            @map("file_path") @db.VarChar(400)
+  evidence       String?            @db.Text
+  source         String             @default("rule-engine") @db.VarChar(40)
+  createdAt      DateTime           @default(now()) @map("created_at")
+  updatedAt      DateTime           @updatedAt @map("updated_at")
+
+  analysis       Analysis           @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+
+  @@index([analysisId])
+  @@index([category, severity])
+  @@map("suggestions")
+}
+
+model AnalysisJob {
+  id           String    @id @default(cuid())
+  projectId    String    @map("project_id")
+  analysisId   String?   @map("analysis_id")
+  status       JobStatus @default(QUEUED)
+  progress     Int       @default(0)
+  currentStep  String?   @map("current_step") @db.VarChar(200)
+  errorMessage String?   @map("error_message") @db.Text
+  startedAt    DateTime? @map("started_at")
+  completedAt  DateTime? @map("completed_at")
+  durationMs   Int?      @map("duration_ms")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  project      Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  analysis     Analysis? @relation(fields: [analysisId], references: [id], onDelete: SetNull)
+
+  @@index([projectId])
+  @@index([status])
+  @@map("analysis_jobs")
+}

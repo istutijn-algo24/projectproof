@@ -1,0 +1,17 @@
+{
+  "name": "projectproof",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AI-powered GitHub repository analysis, documentation, and improvement platform for engineering students.",
+  "scripts": {
+    "install:all": "npm --prefix server install && npm --prefix client install",
+    "dev:server": "npm --prefix server run dev",
+    "dev:client": "npm --prefix client run dev",
+    "build:client": "npm --prefix client run build",
+    "db:push": "npm --prefix server run db:push",
+    "db:migrate": "npm --prefix server run db:migrate",
+    "db:seed": "npm --prefix server run db:seed",
+    "db:up": "docker compose up -d mysql",
+    "db:down": "docker compose down"
+  }
+}

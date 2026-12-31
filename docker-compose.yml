@@ -1,0 +1,22 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: projectproof-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: projectproof_root_pass
+      MYSQL_DATABASE: projectproof
+      MYSQL_USER: projectproof
+      MYSQL_PASSWORD: projectproof_pass
+    ports:
+      - "3306:3306"
+    volumes:
+      - projectproof_mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "projectproof", "-pprojectproof_pass"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+
+volumes:
+  projectproof_mysql_data:
