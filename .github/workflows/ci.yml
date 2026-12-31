@@ -10,6 +10,9 @@ jobs:
   server-tests:
     name: Backend Tests & Prisma Validation
     runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: mysql://ci:ci@localhost:3306/projectproof_ci
+      JWT_SECRET: ci_only_dummy_jwt_secret_at_least_32_chars
     defaults:
       run:
         working-directory: server
